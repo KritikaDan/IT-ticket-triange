@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ticket Triage Console</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+  :root{
+    --bg: #12161d;
+    --panel: #1a2029;
+    --panel-2: #1f2631;
+    --line: #2a323f;
+    --text: #e6e9ee;
+    --muted: #8b96a5;
+    --faint: #566072;
+    --brand: #4fb3d9;
+    --brand-dim: #2c5566;
+    --high: #e2574c;
+    --high-bg: #3a2222;
+    --med: #dda63a;
+    --med-bg: #3a3120;
+    --low: #4caf7d;
+    --low-bg: #1f3329;
+    --review: #b98be0;
+    --review-bg: #2e2438;
+  }
+  *{ box-sizing: border-box; }
+  body{
+    margin:0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 14px;
+    line-height:1.5;
+  }
+  .mono{ font-family:'IBM Plex Mono', monospace; }
+
+  .app{ max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px; }
+
+  header.top{
+    display:flex; justify-content:space-between; align-items:flex-end;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 18px; margin-bottom: 22px;
+  }
+  header.top h1{
+    font-size: 21px; font-weight:600; margin:0 0 4px;
+    letter-spacing: 0.2px;
+  }
+  header.top p{ margin:0; color: var(--muted); font-size:13px; max-width:520px; }
+  .clock{ text-align:right; color: var(--faint); font-size:12px; }
+  .clock .status{
+    display:inline-flex; align-items:center; gap:6px; color: var(--low);
+    font-size:12px; margin-bottom:4px;
+  }
+  .dot{ width:6px; height:6px; border-radius:50%; background: var(--low); box-shadow:0 0 0 3px rgba(76,175,125,0.15); }
+
+  .layout{ display:grid; grid-template-columns: 320px 1fr; gap:20px; align-items:start; }
+  @media (max-width: 880px){ .layout{ grid-template-columns: 1fr; } }
+
+  .panel{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px;
+  }
+  .panel h2{
+    font-size:12px; text-transform:none; letter-spacing:0.2px;
+    color: var(--muted); margin: 0 0 14px; font-weight:600;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .panel h2 span.count{ color: var(--faint); font-weight:400; }
+
+  label{ display:block; font-size:12px; color: var(--muted); margin: 12px 0 6px; }
+  label:first-of-type{ margin-top:0; }
+  input[type=text], textarea{
+    width:100%; background: var(--panel-2); border:1px solid var(--line);
+    border-radius:4px; color: var(--text); padding:9px 10px; font-family:inherit;
+    font-size:13px; resize:vertical;
+  }
+  textarea{ min-height: 90px; }
+  input[type=text]:focus, textarea:focus{ outline:none; border-color: var(--brand); }
+
+  .btn{
+    appearance:none; border:1px solid var(--line); background: var(--panel-2);
+    color: var(--text); padding:8px 14px; border-radius:4px; font-size:13px;
+    cursor:pointer; font-family:inherit; font-weight:500;
+  }
+  .btn:hover{ border-color: var(--faint); }
+  .btn:disabled{ opacity:0.45; cursor:not-allowed; }
+  .btn.primary{ background: var(--brand-dim); border-color: var(--brand); color:#dff2fa; }
+  .btn.primary:hover{ background:#2f5f73; }
+  .btn.ghost{ background:transparent; }
+  .btn.full{ width:100%; margin-top:12px; }
+  .row-btns{ display:flex; gap:8px; margin-top:12px; }
+  .row-btns .btn{ flex:1; }
+
+  .hint{ font-size:11.5px; color: var(--faint); margin-top:8px; }
+  .err{ font-size:12px; color: var(--high); margin-top:8px; display:none; }
+
+  table{ width:100%; border-collapse: collapse; }
+  thead th{
+    text-align:left; font-size:11px; color: var(--muted); font-weight:600;
+    padding: 0 10px 10px; border-bottom:1px solid var(--line);
+  }
+  tbody td{
+    padding: 12px 10px; border-bottom:1px solid var(--line); vertical-align:top; font-size:13px;
+  }
+  tbody tr:last-child td{ border-bottom:none; }
+  .subj{ font-weight:500; color: var(--text); }
+  .desc{ color: var(--muted); font-size:12.5px; margin-top:2px; max-width:280px; }
+  .tid{ color: var(--faint); font-size:11px; }
+
+  .pill{
+    display:inline-block; padding: 2px 9px; border-radius: 20px; font-size:11.5px;
+    font-weight:600; white-space:nowrap;
+  }
+  .pill.high{ background: var(--high-bg); color: var(--high); }
+  .pill.medium{ background: var(--med-bg); color: var(--med); }
+  .pill.low{ background: var(--low-bg); color: var(--low); }
+  .pill.review{ background: var(--review-bg); color: var(--review); }
+  .pill.neutral{ background: var(--panel-2); color: var(--muted); border:1px solid var(--line); }
+
+  .conf{ font-size:11.5px; color: var(--faint); margin-top:4px; }
+  .conf b{ color: var(--muted); }
+
+  .action-text{ color: var(--text); font-size:12.5px; }
+  .cat{ font-size:12.5px; color:var(--muted); margin-top:3px; }
+
+  .status-cell{ min-width:120px; }
+  .status-tag{ font-size:11.5px; color: var(--muted); }
+  .status-tag.resolved{ color: var(--low); }
+  .status-tag.routed{ color: var(--brand); }
+
+  .spinner{
+    width:13px; height:13px; border:2px solid var(--line); border-top-color: var(--brand);
+    border-radius:50%; display:inline-block; animation: spin .7s linear infinite; vertical-align:-2px;
+  }
+  @keyframes spin{ to{ transform: rotate(360deg);} }
+
+  .empty{ padding: 40px 10px; text-align:center; color: var(--faint); font-size:13px; }
+
+  .audit{ margin-top: 20px; }
+  .audit .entries{ max-height: 260px; overflow-y:auto; }
+  .audit-entry{
+    display:flex; gap:10px; padding: 8px 0; border-bottom:1px dashed var(--line); font-size:12px;
+  }
+  .audit-entry:last-child{ border-bottom:none; }
+  .audit-entry .t{ color: var(--faint); white-space:nowrap; }
+  .audit-entry .m{ color: var(--muted); }
+  .audit-entry .m b{ color: var(--text); font-weight:500; }
+
+  ::-webkit-scrollbar{ width:8px; }
+  ::-webkit-scrollbar-thumb{ background: var(--line); border-radius:4px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div>
+      <h1>Ticket Triage Console</h1>
+      <p>Classifies incoming IT tickets by category and priority, drafts a resolution, and holds it for approval before anything runs.</p>
+    </div>
+    <div class="clock">
+      <div class="status"><span class="dot"></span> Queue live</div>
+      <div id="tickCount" class="mono">0 tickets processed</div>
+    </div>
+  </header>
+
+  <div class="layout">
+
+    <!-- LEFT: input -->
+    <div class="panel">
+      <h2>Submit a ticket</h2>
+      <label for="subj">Subject</label>
+      <input type="text" id="subj" placeholder="e.g. Can't log into laptop">
+      <label for="desc">Description</label>
+      <textarea id="desc" placeholder="Describe what's happening, any error messages, when it started..."></textarea>
+      <div class="err" id="formErr"></div>
+      <button class="btn primary full" id="submitBtn">Classify ticket</button>
+
+      <div style="margin-top:22px; padding-top:18px; border-top:1px solid var(--line);">
+        <label style="margin-top:0;">Demo dataset</label>
+        <div class="row-btns">
+          <button class="btn" id="loadSampleBtn">Load 20 sample tickets</button>
+        </div>
+        <button class="btn full" id="classifyAllBtn" disabled>Classify all pending</button>
+        <p class="hint">Sample tickets are synthetic — no real user data. Classification calls an LLM per ticket, so "classify all" runs sequentially.</p>
+      </div>
+    </div>
+
+    <!-- RIGHT: queue -->
+    <div class="panel">
+      <h2>Triage queue <span class="count" id="queueCount">0 tickets</span></h2>
+      <div id="tableWrap">
+        <div class="empty">No tickets yet — submit one, or load the sample dataset.</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- AUDIT TRAIL -->
+  <div class="panel audit">
+    <h2>Audit trail</h2>
+    <div class="entries" id="auditEntries">
+      <div class="empty" style="padding:16px 0;">AI decisions and approvals will be logged here.</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const SAMPLE_TICKETS = [
+  {subject:"Can't log into laptop", description:"I can't log into my laptop, it says my password expired."},
+  {subject:"Need access to shared drive", description:"Please give me access to the Finance shared drive, my manager approved it."},
+  {subject:"Excel keeps crashing", description:"Every time I open a large spreadsheet Excel crashes after about 10 seconds."},
+  {subject:"Monitor won't turn on", description:"My second monitor has no power light and won't turn on even after swapping cables."},
+  {subject:"Forgot my password", description:"I forgot my password and the reset link isn't arriving in my inbox."},
+  {subject:"VPN keeps disconnecting", description:"VPN drops every 5-10 minutes while working from home, has to reconnect manually."},
+  {subject:"New hire laptop setup", description:"We have a new hire starting Monday and need a laptop imaged and ready with standard software."},
+  {subject:"Printer offline", description:"The 3rd floor printer shows offline for everyone, we can't print anything."},
+  {subject:"Outlook not syncing", description:"Outlook stopped syncing new emails since this morning, calendar still works fine."},
+  {subject:"asdkj help pls", description:"idk its just broken again lol fix"},
+  {subject:"Request admin rights", description:"I need local admin rights on my machine to install a design tool for a project."},
+  {subject:"Laptop overheating", description:"Laptop fan is very loud and the bottom gets extremely hot within 20 minutes of use."},
+  {subject:"Zoom mic not working", description:"My microphone isn't detected in Zoom but works fine in other apps."},
+  {subject:"Password reset for shared mailbox", description:"The support@ shared mailbox password expired and no one knows the new one."},
+  {subject:"Software license expired", description:"My Adobe Creative Cloud license shows expired even though we renewed last month."},
+  {subject:"مشكلة في تسجيل الدخول", description:"cannot login, error dice algo raro no entiendo, mixed up screen"},
+  {subject:"Keyboard keys not responding", description:"A few keys on my keyboard (E, R, F) have stopped responding intermittently."},
+  {subject:"Can't connect to office wifi", description:"My phone and laptop both fail to connect to the office wifi since the router restart."},
+  {subject:"General question", description:"How do I set up my email signature on the new laptop?"},
+  {subject:"Locked out of account", description:"My account got locked after too many failed login attempts, need it unlocked."},
+];
+
+let tickets = [];
+let idCounter = 1;
+let processedCount = 0;
+
+const el = (id) => document.getElementById(id);
+const tableWrap = el('tableWrap');
+const auditEntries = el('auditEntries');
+const queueCount = el('queueCount');
+const tickCount = el('tickCount');
+const formErr = el('formErr');
+
+function logAudit(message){
+  if(auditEntries.querySelector('.empty')) auditEntries.innerHTML = '';
+  const now = new Date();
+  const time = now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  const entry = document.createElement('div');
+  entry.className = 'audit-entry';
+  entry.innerHTML = `<div class="t mono">${time}</div><div class="m">${message}</div>`;
+  auditEntries.prepend(entry);
+}
+
+function priorityPillClass(p){
+  if(!p) return 'neutral';
+  const v = p.toLowerCase();
+  if(v==='high') return 'high';
+  if(v==='medium') return 'medium';
+  if(v==='low') return 'low';
+  return 'neutral';
+}
+
+function render(){
+  queueCount.textContent = tickets.length + (tickets.length===1 ? ' ticket' : ' tickets');
+  tickCount.textContent = processedCount + ' tickets processed';
+  el('classifyAllBtn').disabled = !tickets.some(t=>t.state==='pending');
+
+  if(tickets.length===0){
+    tableWrap.innerHTML = '<div class="empty">No tickets yet — submit one, or load the sample dataset.</div>';
+    return;
+  }
+
+  let rows = '';
+  for(const t of tickets){
+    rows += `<tr data-id="${t.id}">
+      <td>
+        <div class="subj">${escapeHtml(t.subject)}</div>
+        <div class="desc">${escapeHtml(t.description)}</div>
+        <div class="tid mono">#TCK-${String(t.id).padStart(4,'0')}</div>
+      </td>
+      <td>${renderCategoryCell(t)}</td>
+      <td>${renderPriorityCell(t)}</td>
+      <td>${renderActionCell(t)}</td>
+      <td class="status-cell">${renderStatusCell(t)}</td>
+    </tr>`;
+  }
+
+  tableWrap.innerHTML = `<table>
+    <thead><tr>
+      <th style="width:26%">Ticket</th>
+      <th style="width:16%">Category</th>
+      <th style="width:12%">Priority</th>
+      <th style="width:30%">Suggested action</th>
+      <th style="width:16%">Status</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+
+  tableWrap.querySelectorAll('[data-approve]').forEach(btn=>{
+    btn.addEventListener('click', ()=> approveTicket(btn.dataset.approve));
+  });
+  tableWrap.querySelectorAll('[data-route]').forEach(btn=>{
+    btn.addEventListener('click', ()=> routeTicket(btn.dataset.route));
+  });
+}
+
+function renderCategoryCell(t){
+  if(t.state==='pending') return '<span class="mono" style="color:var(--faint)">queued</span>';
+  if(t.state==='classifying') return '<span class="spinner"></span>';
+  if(t.state==='error') return '<span style="color:var(--high); font-size:12px;">classification failed</span>';
+  return `<div>${escapeHtml(t.result.category)}</div>`;
+}
+
+function renderPriorityCell(t){
+  if(t.state!=='done') return '';
+  const cls = t.result.needs_manual_review ? 'review' : priorityPillClass(t.result.priority);
+  const label = t.result.needs_manual_review ? 'Needs review' : t.result.priority;
+  return `<span class="pill ${cls}">${escapeHtml(label)}</span>
+    <div class="conf">confidence <b>${Math.round((t.result.confidence||0)*100)}%</b></div>`;
+}
+
+function renderActionCell(t){
+  if(t.state!=='done') return '';
+  return `<div class="action-text">${escapeHtml(t.result.suggested_action)}</div>`;
+}
+
+function renderStatusCell(t){
+  if(t.state!=='done'){
+    return '';
+  }
+  if(t.status==='resolved'){
+    return '<span class="status-tag resolved">✓ Resolved</span>';
+  }
+  if(t.status==='routed'){
+    return '<span class="status-tag routed">→ Routed to team</span>';
+  }
+  if(t.result.needs_manual_review){
+    return `<button class="btn" data-route="${t.id}">Route to team</button>`;
+  }
+  if(t.result.auto_resolve){
+    return `<button class="btn primary" data-approve="${t.id}">Approve</button>`;
+  }
+  return `<button class="btn" data-route="${t.id}">Route to team</button>`;
+}
+
+function escapeHtml(s){
+  return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function approveTicket(id){
+  const t = tickets.find(x=>String(x.id)===String(id));
+  if(!t) return;
+  t.status = 'resolved';
+  logAudit(`<b>#TCK-${String(t.id).padStart(4,'0')}</b> approved — "${escapeHtml(t.result.suggested_action)}" applied.`);
+  render();
+}
+
+function routeTicket(id){
+  const t = tickets.find(x=>String(x.id)===String(id));
+  if(!t) return;
+  t.status = 'routed';
+  const reason = t.result.needs_manual_review ? 'flagged for manual review' : `routed to the ${escapeHtml(t.result.category)} team`;
+  logAudit(`<b>#TCK-${String(t.id).padStart(4,'0')}</b> ${reason}.`);
+  render();
+}
+
+async function classifyTicket(t){
+  t.state = 'classifying';
+  render();
+
+  const systemPrompt = `You are an IT service desk triage assistant. Given a ticket subject and description, classify it and respond with ONLY a raw JSON object, no markdown fences, no preamble, matching exactly this shape:
+{"category": string, "priority": "Low"|"Medium"|"High", "confidence": number between 0 and 1, "suggested_action": string, "auto_resolve": boolean, "needs_manual_review": boolean}
+
+Rules:
+- category should be one of: "Password Reset", "Access Request", "Software Issue", "Hardware Fault", "General IT Query" — pick "General IT Query" if nothing else fits well, never invent a new category.
+- priority reflects urgency and business impact: High for anything blocking work for many people or security-sensitive, Medium for a single person blocked, Low for a minor inconvenience or general question.
+- suggested_action is one short, concrete sentence describing the fix or next step a technician (or automation) would take.
+- auto_resolve is true only for simple, low-risk, common issues (like a routine password reset) where a suggested fix can be safely applied after human approval. Otherwise false.
+- needs_manual_review must be true if the ticket text is vague, contradictory, written in a mix of languages, or otherwise too unclear to classify confidently — in that case also set confidence low (below 0.5) and priority to your best rough guess.
+- confidence reflects how sure you are in this classification given the ticket text alone.
+Respond with the JSON object only.`;
+
+  const userPrompt = `Subject: ${t.subject}\nDescription: ${t.description}`;
+
+  try{
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        system: systemPrompt,
+        messages: [{ role: "user", content: userPrompt }]
+      })
+    });
+    const data = await response.json();
+    const textBlock = (data.content || []).find(b => b.type === 'text');
+    if(!textBlock) throw new Error('No text in response');
+    const clean = textBlock.text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+
+    t.result = parsed;
+    t.state = 'done';
+    t.status = 'pending';
+    processedCount++;
+
+    const reviewNote = parsed.needs_manual_review ? ' — flagged for manual review (low confidence)' : '';
+    logAudit(`<b>#TCK-${String(t.id).padStart(4,'0')}</b> classified as <b>${escapeHtml(parsed.category)}</b>, priority ${escapeHtml(parsed.priority)}${reviewNote}.`);
+  }catch(err){
+    console.error(err);
+    t.state = 'error';
+    logAudit(`<b>#TCK-${String(t.id).padStart(4,'0')}</b> classification failed — please retry.`);
+  }
+  render();
+}
+
+el('submitBtn').addEventListener('click', () => {
+  const subject = el('subj').value.trim();
+  const description = el('desc').value.trim();
+  formErr.style.display = 'none';
+
+  if(!subject && !description){
+    formErr.textContent = "This ticket is empty — please add a subject or description before submitting.";
+    formErr.style.display = 'block';
+    return;
+  }
+
+  const t = { id: idCounter++, subject: subject || '(no subject)', description: description || '(no description provided)', state: 'pending' };
+  tickets.unshift(t);
+  el('subj').value = '';
+  el('desc').value = '';
+  render();
+  classifyTicket(t);
+});
+
+el('loadSampleBtn').addEventListener('click', () => {
+  for(const s of SAMPLE_TICKETS){
+    tickets.push({ id: idCounter++, subject: s.subject, description: s.description, state: 'pending' });
+  }
+  logAudit(`Loaded ${SAMPLE_TICKETS.length} synthetic sample tickets into the queue.`);
+  render();
+});
+
+el('classifyAllBtn').addEventListener('click', async () => {
+  el('classifyAllBtn').disabled = true;
+  const pending = tickets.filter(t => t.state === 'pending');
+  for(const t of pending){
+    await classifyTicket(t);
+  }
+});
+
+render();
+</script>
+</body>
+</html>
